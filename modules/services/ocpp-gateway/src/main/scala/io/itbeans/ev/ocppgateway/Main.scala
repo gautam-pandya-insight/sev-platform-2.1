@@ -23,13 +23,15 @@ import zio.metrics.connectors.{prometheus, MetricsConfig}
 object Main extends ZIOAppDefault:
 
   override val bootstrap: ZLayer[ZIOAppArgs, Any, Any] =
-    Runtime.removeDefaultLoggers >>> SLF4J.slf4j
+    // The config provider must be installed here: as a sibling of the ZIO.config
+    // layers in `provide` it is not yet active when they are built.
+    (Runtime.removeDefaultLoggers >>> SLF4J.slf4j) ++
+      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath())
 
   // KafkaConfig.given and GatewayConfig.given defined in companion objects
 
   override def run: ZIO[ZIOAppArgs & Scope, Any, Any] =
     program.provide(
-      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath()),
       // Config
       ZLayer.fromZIO(ZIO.config[KafkaConfig]),
       ZLayer.fromZIO(ZIO.config[GatewayConfig]),

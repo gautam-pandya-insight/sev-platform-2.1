@@ -27,7 +27,10 @@ import zio.metrics.connectors.prometheus.PrometheusPublisher
 object Main extends ZIOAppDefault:
 
   override val bootstrap: ZLayer[ZIOAppArgs, Any, Any] =
-    Runtime.removeDefaultLoggers >>> SLF4J.slf4j
+    // The config provider must be installed here: as a sibling of the ZIO.config
+    // layers in `provide` it is not yet active when they are built.
+    (Runtime.removeDefaultLoggers >>> SLF4J.slf4j) ++
+      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath())
 
   private val mongoDatabaseLayer: ZLayer[ProcessorConfig, Throwable, org.mongodb.scala.MongoDatabase] =
     ZLayer.fromZIO(
@@ -47,7 +50,6 @@ object Main extends ZIOAppDefault:
 
   override def run: ZIO[ZIOAppArgs & Scope, Any, Any] =
     (metricsServer *> program).provide(
-      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath()),
       // Config
       ZLayer.fromZIO(ZIO.config[KafkaConfig]),
       ZLayer.fromZIO(ZIO.config[ProcessorConfig]),

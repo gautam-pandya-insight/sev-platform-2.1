@@ -30,7 +30,10 @@ import zio.metrics.connectors.prometheus.PrometheusPublisher
 object Main extends ZIOAppDefault:
 
   override val bootstrap: ZLayer[ZIOAppArgs, Any, Any] =
-    Runtime.removeDefaultLoggers >>> SLF4J.slf4j
+    // The config provider must be installed here: as a sibling of the ZIO.config
+    // layers in `provide` it is not yet active when they are built.
+    (Runtime.removeDefaultLoggers >>> SLF4J.slf4j) ++
+      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath())
 
   // Config givens come from MongoConfig, KafkaConfig, and SchedulerConfig companion objects
 
@@ -45,7 +48,6 @@ object Main extends ZIOAppDefault:
 
   override def run: ZIO[ZIOAppArgs & Scope, Any, Any] =
     (metricsServer *> program).provide(
-      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath()),
       // ── Config layers ──────────────────────────────────────────────────
       ZLayer.fromZIO(ZIO.config[MongoConfig]),
       ZLayer.fromZIO(ZIO.config[KafkaConfig]),
@@ -61,6 +63,9 @@ object Main extends ZIOAppDefault:
       prometheus.prometheusLayer
     )
 
+  private val healthRoutes: Routes[Any, Nothing] =
+    Routes(Method.GET / "health" -> Handler.ok)
+
   private val program: ZIO[SchedulerConfig & SchedulerTasks, Throwable, Unit] =
     for
       cfg   <- ZIO.service[SchedulerConfig]
@@ -72,6 +77,11 @@ object Main extends ZIOAppDefault:
           s"cleanupLogs=${cfg.cleanupLogsTaskEnabled} " +
           s"userInactivity=${cfg.userInactivityTaskEnabled}"
       )
+      // Health endpoint for Kubernetes probes
+      _ <- Server.serve(healthRoutes)
+        .provide(Server.defaultWithPort(cfg.httpPort))
+        .tapError(err => ZIO.logError(s"Health server failed: ${err.getMessage}"))
+        .forkDaemon
       // All tasks loop forever in their own fibers; startAll blocks until all fibers exit
       _ <- tasks.startAll
         .tapError(err => ZIO.logError(s"Scheduler error: ${err.getMessage}"))

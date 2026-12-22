@@ -2,7 +2,12 @@ package io.itbeans.ev.auth
 
 import io.itbeans.ev.domain.UserRole
 import org.casbin.jcasbin.main.Enforcer
+import org.casbin.jcasbin.model.Model
+import org.casbin.jcasbin.persist.file_adapter.FileAdapter
 import zio._
+
+import java.io.ByteArrayInputStream
+import java.nio.charset.StandardCharsets.UTF_8
 
 // ---------------------------------------------------------------------------
 // Casbin-backed RBAC + custom ZIO ABAC layer.
@@ -188,10 +193,17 @@ object CasbinAuthorizationService:
   val live: ZLayer[Any, Throwable, AuthorizationService] =
     ZLayer.scoped {
       ZIO.attempt {
-        // Model and policy files are bundled in resources
-        val modelPath  = getClass.getResource("/casbin/rbac_model.conf").getPath
-        val policyPath = getClass.getResource("/casbin/rbac_policy.csv").getPath
-        val enforcer   = new Enforcer(modelPath, policyPath)
+        // Read as streams, not file paths: once packaged, these resources live inside a JAR.
+        val model = new Model()
+        model.loadModelFromText(resourceText("/casbin/rbac_model.conf"))
+        val policy   = new ByteArrayInputStream(resourceText("/casbin/rbac_policy.csv").getBytes(UTF_8))
+        val enforcer = new Enforcer(model, new FileAdapter(policy))
         new CasbinAuthorizationService(enforcer)
       }
     }
+
+  private def resourceText(path: String): String =
+    val in = Option(getClass.getResourceAsStream(path))
+      .getOrElse(throw new IllegalStateException(s"Missing classpath resource: $path"))
+    try new String(in.readAllBytes(), UTF_8)
+    finally in.close()

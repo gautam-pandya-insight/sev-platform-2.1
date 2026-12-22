@@ -116,7 +116,7 @@ docker compose -f docker/docker-compose-local.yml up -d mongo timescaledb kafka
 ```bash
 sbt compile                          # type-check all modules
 sbt test                             # run all 20 specs
-sbt coverage test coverageAggregate  # with ≥70% coverage enforcement
+sbt coverage test coverageAggregate  # with ≥6.5% coverage enforcement (target: 70%)
 sbt scalafmtCheckAll                 # lint
 ```
 

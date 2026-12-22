@@ -63,4 +63,5 @@ object KafkaConfig:
     (zio.Config.string("bootstrapServers").map(_.split(",").toList.map(_.trim)) zip
       zio.Config.string("groupId") zip
       zio.Config.string("autoOffsetReset").withDefault("earliest"))
+      .nested("kafka")
       .map { case (servers, groupId, offset) => KafkaConfig(servers, groupId, offset) }

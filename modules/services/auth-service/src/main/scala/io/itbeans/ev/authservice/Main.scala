@@ -24,7 +24,10 @@ import zio.metrics.connectors.prometheus.PrometheusPublisher
 object Main extends ZIOAppDefault:
 
   override val bootstrap: ZLayer[ZIOAppArgs, Any, Any] =
-    Runtime.removeDefaultLoggers >>> SLF4J.slf4j
+    // The config provider must be installed here: as a sibling of the ZIO.config
+    // layers in `provide` it is not yet active when they are built.
+    (Runtime.removeDefaultLoggers >>> SLF4J.slf4j) ++
+      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath())
 
   private val metricsServer: ZIO[PrometheusPublisher, Throwable, Any] =
     ZIO.serviceWithZIO[PrometheusPublisher] { publisher =>
@@ -37,7 +40,6 @@ object Main extends ZIOAppDefault:
 
   override def run: ZIO[ZIOAppArgs & Scope, Any, Any] =
     (metricsServer *> program).provide(
-      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath()),
       // ── Config layers ──────────────────────────────────────────────────
       ZLayer.fromZIO(ZIO.config[MongoConfig]),
       ZLayer.fromZIO(ZIO.config[AuthConfig]),
@@ -65,6 +67,9 @@ object Main extends ZIOAppDefault:
       prometheus.prometheusLayer
     )
 
+  private val healthRoutes: Routes[Any, Nothing] =
+    Routes(Method.GET / "health" -> Handler.ok)
+
   private val program: ZIO[
     UserRepository & TenantRepository & TagRepository & TokenService &
       ParallelRunService & AuthGrpcHandler & Server & AuthConfig & EvTracing,
@@ -83,5 +88,5 @@ object Main extends ZIOAppDefault:
       )
       _ <- AuthGrpcTransport.start
       parallelRunOpt = if cfg.parallelRunEnabled then Some(parallelRunSvc) else None
-      _ <- Server.serve(AuthHttpServer.routes(userRepo, tenantRepo, tokenSvc, parallelRunOpt, cfg))
+      _ <- Server.serve(healthRoutes ++ AuthHttpServer.routes(userRepo, tenantRepo, tokenSvc, parallelRunOpt, cfg))
     yield ()
