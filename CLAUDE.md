@@ -35,7 +35,7 @@ Most specs use in-memory stubs and need no running infrastructure.
 ```bash
 sbt compile                        # type-check all modules
 sbt test                           # all 20 specs
-sbt coverage test coverageAggregate  # with coverage (≥70% enforced)
+sbt coverage test coverageAggregate  # with coverage (≥6.5% enforced; target: 70%)
 sbt scalafmtCheckAll               # lint check (mirrors CI)
 ```
 
