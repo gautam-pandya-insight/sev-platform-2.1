@@ -25,7 +25,10 @@ import zio.metrics.connectors.prometheus.PrometheusPublisher
 object Main extends ZIOAppDefault:
 
   override val bootstrap: ZLayer[ZIOAppArgs, Any, Any] =
-    Runtime.removeDefaultLoggers >>> SLF4J.slf4j
+    // The config provider must be installed here: as a sibling of the ZIO.config
+    // layers in `provide` it is not yet active when they are built.
+    (Runtime.removeDefaultLoggers >>> SLF4J.slf4j) ++
+      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath())
 
   private val metricsServer: ZIO[PrometheusPublisher, Throwable, Any] =
     ZIO.serviceWithZIO[PrometheusPublisher] { publisher =>
@@ -38,7 +41,6 @@ object Main extends ZIOAppDefault:
 
   override def run: ZIO[ZIOAppArgs & Scope, Any, Any] =
     (metricsServer *> program).provide(
-      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath()),
       // ── Config layers ──────────────────────────────────────────────────
       ZLayer.fromZIO(ZIO.config[MongoConfig]),
       ZLayer.fromZIO(ZIO.config[KafkaConfig]),
@@ -62,6 +64,9 @@ object Main extends ZIOAppDefault:
       prometheus.publisherLayer,
       prometheus.prometheusLayer
     )
+
+  private val healthRoutes: Routes[Any, Nothing] =
+    Routes(Method.GET / "health" -> Handler.ok)
 
   private val program: ZIO[
     OcpiEndpointRepository & OcpiCpoClient & RoamingKafkaConsumer & Server & RoamingConfig,
@@ -88,7 +93,7 @@ object Main extends ZIOAppDefault:
         startOcpiPatchJob(ocpiRepo, ocpiClient, cfg).forkDaemon
       else ZIO.unit
       // Serve HTTP (OCPI server + management)
-      r <- Server.serve(RoamingHttpServer.routes(ocpiRepo, cfg))
+      r <- Server.serve(healthRoutes ++ RoamingHttpServer.routes(ocpiRepo, cfg))
     yield r
 
   /**

@@ -26,7 +26,10 @@ import zio.metrics.connectors.prometheus.PrometheusPublisher
 object Main extends ZIOAppDefault:
 
   override val bootstrap: ZLayer[ZIOAppArgs, Any, Any] =
-    Runtime.removeDefaultLoggers >>> SLF4J.slf4j
+    // The config provider must be installed here: as a sibling of the ZIO.config
+    // layers in `provide` it is not yet active when they are built.
+    (Runtime.removeDefaultLoggers >>> SLF4J.slf4j) ++
+      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath())
 
   private val metricsServer: ZIO[PrometheusPublisher, Throwable, Any] =
     ZIO.serviceWithZIO[PrometheusPublisher] { publisher =>
@@ -39,7 +42,6 @@ object Main extends ZIOAppDefault:
 
   override def run: ZIO[ZIOAppArgs & Scope, Any, Any] =
     (metricsServer *> program).provide(
-      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath()),
       // ── Config layers ──────────────────────────────────────────────────
       ZLayer.fromZIO(ZIO.config[KafkaConfig]),
       ZLayer.fromZIO(ZIO.config[BillingConfig]),
@@ -65,6 +67,9 @@ object Main extends ZIOAppDefault:
       prometheus.publisherLayer,
       prometheus.prometheusLayer
     )
+
+  private val healthRoutes: Routes[Any, Nothing] =
+    Routes(Method.GET / "health" -> Handler.ok)
 
   private val program: ZIO[
     BillingService & BillingKafkaConsumer & BillingPeriodicTask &
@@ -105,6 +110,6 @@ object Main extends ZIOAppDefault:
         .forkDaemon
       // Serve HTTP — blocks until shutdown
       _ <- Server.serve(
-        BillingHttpServer.routes(svc, stripe, invoiceRepo, accountRepo, userRepo, cfg)
+        healthRoutes ++ BillingHttpServer.routes(svc, stripe, invoiceRepo, accountRepo, userRepo, cfg)
       )
     yield ()

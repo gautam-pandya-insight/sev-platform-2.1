@@ -27,7 +27,10 @@ import zio.metrics.connectors.prometheus.PrometheusPublisher
 object Main extends ZIOAppDefault:
 
   override val bootstrap: ZLayer[ZIOAppArgs, Any, Any] =
-    Runtime.removeDefaultLoggers >>> SLF4J.slf4j
+    // The config provider must be installed here: as a sibling of the ZIO.config
+    // layers in `provide` it is not yet active when they are built.
+    (Runtime.removeDefaultLoggers >>> SLF4J.slf4j) ++
+      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath())
 
   private val metricsServer: ZIO[PrometheusPublisher, Throwable, Any] =
     ZIO.serviceWithZIO[PrometheusPublisher] { publisher =>
@@ -40,7 +43,6 @@ object Main extends ZIOAppDefault:
 
   override def run: ZIO[ZIOAppArgs & Scope, Any, Any] =
     (metricsServer *> program).provide(
-      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath()),
       // ── Config layers ──────────────────────────────────────────────────
       ZLayer.fromZIO(ZIO.config[MongoConfig]),
       ZLayer.fromZIO(ZIO.config[CarConfig]),
@@ -65,6 +67,9 @@ object Main extends ZIOAppDefault:
       prometheus.prometheusLayer
     )
 
+  private val healthRoutes: Routes[Any, Nothing] =
+    Routes(Method.GET / "health" -> Handler.ok)
+
   private val program: ZIO[CarService & CarGrpcHandler & Server & CarConfig & EvTracing, Throwable, Unit] =
     for
       _   <- ZIO.logInfo("ev-car starting")
@@ -77,7 +82,7 @@ object Main extends ZIOAppDefault:
         .ignore
         .repeat(Schedule.fixed(parseDuration(cfg.syncInterval)))
         .forkDaemon
-      _ <- Server.serve(CarHttpServer.routes(svc))
+      _ <- Server.serve(healthRoutes ++ CarHttpServer.routes(svc))
     yield ()
 
   private def parseDuration(s: String): Duration =

@@ -23,7 +23,7 @@ object Dependencies {
     val logback        = "1.5.12"
     val otel           = "1.43.0"
     val otelAlpha      = "1.43.0-alpha"
-    val testContainers = "0.41.4"
+    val testContainers = "0.44.1"
     val scalaCheck     = "1.18.1"
   }
 

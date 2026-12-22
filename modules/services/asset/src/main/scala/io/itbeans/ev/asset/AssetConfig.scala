@@ -17,7 +17,7 @@ object AssetConfig:
   given Config[AssetConfig] = (
     Config.int("httpPort") zip
       Config.int("pollIntervalSeconds") zip
-      Config.string("tenantIds").map(_.split(",").toList.map(_.trim))
+      Config.string("tenantIds").map(_.split(",").toList.map(_.trim).filter(_.nonEmpty))
   ).nested("asset").map {
     case (httpPort, pollInterval, tenants) =>
       AssetConfig(httpPort, pollInterval, tenants)

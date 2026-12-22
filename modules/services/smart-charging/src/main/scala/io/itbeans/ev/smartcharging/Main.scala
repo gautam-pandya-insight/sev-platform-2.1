@@ -29,7 +29,10 @@ import zio.metrics.connectors.prometheus.PrometheusPublisher
 object Main extends ZIOAppDefault:
 
   override val bootstrap: ZLayer[ZIOAppArgs, Any, Any] =
-    Runtime.removeDefaultLoggers >>> SLF4J.slf4j
+    // The config provider must be installed here: as a sibling of the ZIO.config
+    // layers in `provide` it is not yet active when they are built.
+    (Runtime.removeDefaultLoggers >>> SLF4J.slf4j) ++
+      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath())
 
   // Config givens come from MongoConfig, KafkaConfig, and SmartChargingConfig companion objects
 
@@ -44,7 +47,6 @@ object Main extends ZIOAppDefault:
 
   override def run: ZIO[ZIOAppArgs & Scope, Any, Any] =
     (metricsServer *> program).provide(
-      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath()),
       // ── Config layers ──────────────────────────────────────────────────
       ZLayer.fromZIO(ZIO.config[MongoConfig]),
       ZLayer.fromZIO(ZIO.config[KafkaConfig]),
@@ -70,6 +72,9 @@ object Main extends ZIOAppDefault:
       prometheus.prometheusLayer
     )
 
+  private val healthRoutes: Routes[Any, Nothing] =
+    Routes(Method.GET / "health" -> Handler.ok)
+
   private val program: ZIO[
     SmartChargingConfig & KafkaConfig &
       SmartChargingService & SmartChargingKafkaConsumer &
@@ -87,6 +92,11 @@ object Main extends ZIOAppDefault:
           s"debounceSecs=${cfg.debounceSecs} " +
           s"periodicIntervalMins=${cfg.periodicIntervalMins}"
       )
+      // Health endpoint for Kubernetes probes
+      _ <- Server.serve(healthRoutes)
+        .provide(Server.defaultWithPort(cfg.httpPort))
+        .tapError(err => ZIO.logError(s"Health server failed: ${err.getMessage}"))
+        .forkDaemon
       // Start gRPC server
       _ <- SmartChargingGrpcTransport.start
         .tapError(err => ZIO.logError(s"gRPC server failed to start: ${err.getMessage}"))

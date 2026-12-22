@@ -26,7 +26,10 @@ import zio.metrics.connectors.prometheus.PrometheusPublisher
 object Main extends ZIOAppDefault:
 
   override val bootstrap: ZLayer[ZIOAppArgs, Any, Any] =
-    Runtime.removeDefaultLoggers >>> SLF4J.slf4j
+    // The config provider must be installed here: as a sibling of the ZIO.config
+    // layers in `provide` it is not yet active when they are built.
+    (Runtime.removeDefaultLoggers >>> SLF4J.slf4j) ++
+      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath())
 
   // AnalyticsConfig.given defined in companion
 
@@ -41,7 +44,6 @@ object Main extends ZIOAppDefault:
 
   override def run: ZIO[ZIOAppArgs & Scope, Any, Any] =
     (metricsServer *> program).provide(
-      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath()),
       // ── Config layers ──────────────────────────────────────────────────
       ZLayer.fromZIO(ZIO.config[KafkaConfig]),
       ZLayer.fromZIO(ZIO.config[AnalyticsConfig]),
@@ -56,6 +58,9 @@ object Main extends ZIOAppDefault:
       prometheus.publisherLayer,
       prometheus.prometheusLayer
     )
+
+  private val healthRoutes: Routes[Any, Nothing] =
+    Routes(Method.GET / "health" -> Handler.ok)
 
   private val program: ZIO[
     AnalyticsConfig & KafkaConfig &
@@ -81,7 +86,7 @@ object Main extends ZIOAppDefault:
       // Start log retention sweep (daily)
       _ <- retentionSweep(logRepo, cfg).forkDaemon
       // Serve HTTP
-      _ <- Server.serve(AnalyticsHttpServer.routes(consumptionRepo, logRepo))
+      _ <- Server.serve(healthRoutes ++ AnalyticsHttpServer.routes(consumptionRepo, logRepo))
     yield ()
 
   private def retentionSweep(logRepo: LogRepository, cfg: AnalyticsConfig): Task[Unit] =

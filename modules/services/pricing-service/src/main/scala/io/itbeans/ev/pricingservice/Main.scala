@@ -22,7 +22,10 @@ import zio.metrics.connectors.prometheus.PrometheusPublisher
 object Main extends ZIOAppDefault:
 
   override val bootstrap =
-    Runtime.removeDefaultLoggers >>> SLF4J.slf4j
+    // The config provider must be installed here: as a sibling of the ZIO.config
+    // layers in `provide` it is not yet active when they are built.
+    (Runtime.removeDefaultLoggers >>> SLF4J.slf4j) ++
+      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath())
 
   private val metricsServer: ZIO[PrometheusPublisher, Throwable, Any] =
     ZIO.serviceWithZIO[PrometheusPublisher] { publisher =>
@@ -35,7 +38,6 @@ object Main extends ZIOAppDefault:
 
   override def run =
     (metricsServer *> program).provide(
-      Runtime.setConfigProvider(TypesafeConfigProvider.fromResourcePath()),
       ZLayer.fromZIO(ZIO.config[MongoConfig]),
       ZLayer.fromZIO(ZIO.config[PricingConfig]),
       ZLayer.fromZIO(ZIO.config[OtelConfig]),
@@ -53,6 +55,9 @@ object Main extends ZIOAppDefault:
       prometheus.prometheusLayer
     )
 
+  private val healthRoutes: Routes[Any, Nothing] =
+    Routes(Method.GET / "health" -> Handler.ok)
+
   private val program: ZIO[
     PricingRepository & PricingGrpcHandler & Server & PricingConfig & EvTracing,
     Throwable,
@@ -65,5 +70,5 @@ object Main extends ZIOAppDefault:
         s"ev-pricing-service starting: http=:${cfg.httpPort} grpc=:${cfg.grpcPort}"
       )
       _ <- PricingGrpcTransport.start
-      r <- Server.serve(PricingHttpServer.routes(repo))
+      r <- Server.serve(healthRoutes ++ PricingHttpServer.routes(repo))
     yield r

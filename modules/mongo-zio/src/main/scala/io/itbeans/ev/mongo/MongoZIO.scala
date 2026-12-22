@@ -31,6 +31,7 @@ object MongoConfig:
 
   given zio.Config[MongoConfig] =
     (zio.Config.string("uri") zip zio.Config.string("databaseName") zip zio.Config.int("maxPoolSize").withDefault(10))
+      .nested("mongo")
       .map { case (uri, db, pool) => MongoConfig(uri, db, pool) }
 
 /** The live MongoDB client, scoped to the application lifetime. */
