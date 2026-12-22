@@ -123,8 +123,8 @@ sbt scalafmtCheckAll                 # lint
 ### Run a single service locally
 
 ```bash
-sbt ocppGateway/reStart   # hot-reload via sbt-revolver
-sbt restApi/reStart
+sbt ocpp-gateway/reStart  # hot-reload via sbt-revolver
+sbt rest-api/reStart
 ```
 
 ---
@@ -160,7 +160,7 @@ Run a single spec:
 
 ```bash
 sbt "testOnly *BillingParitySpec"
-sbt authService/test
+sbt auth-service/test
 ```
 
 ---

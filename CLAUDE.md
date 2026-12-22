@@ -46,8 +46,8 @@ Coverage report: `target/scala-3.3.4/scoverage-report/index.html`
 ```bash
 sbt "testOnly *BillingParitySpec"
 sbt "testOnly *AuthServiceSpec"
-sbt authService/test
-sbt ocppGateway/test
+sbt auth-service/test
+sbt ocpp-gateway/test
 sbt billingParity/test
 ```
 
@@ -93,13 +93,13 @@ sbt billingParity/test
 
 | sbt ID | Docker image | Directory |
 |--------|-------------|-----------|
-| `ocppGateway` | ev-ocpp-gateway | modules/services/ocpp-gateway |
-| `ocppProcessor` | ev-ocpp-processor | modules/services/ocpp-processor |
-| `restApi` | ev-rest-api | modules/services/rest-api |
-| `authService` | ev-auth-service | modules/services/auth-service |
-| `billingService` | ev-billing-service | modules/services/billing-service |
-| `pricingService` | ev-pricing-service | modules/services/pricing-service |
-| `smartCharging` | ev-smart-charging | modules/services/smart-charging |
+| `ocpp-gateway` | ev-ocpp-gateway | modules/services/ocpp-gateway |
+| `ocpp-processor` | ev-ocpp-processor | modules/services/ocpp-processor |
+| `rest-api` | ev-rest-api | modules/services/rest-api |
+| `auth-service` | ev-auth-service | modules/services/auth-service |
+| `billing-service` | ev-billing-service | modules/services/billing-service |
+| `pricing-service` | ev-pricing-service | modules/services/pricing-service |
+| `smart-charging` | ev-smart-charging | modules/services/smart-charging |
 | `notification` | ev-notification | modules/services/notification |
 | `roaming` | ev-roaming | modules/services/roaming |
 | `asset` | ev-asset | modules/services/asset |

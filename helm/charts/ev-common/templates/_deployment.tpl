@@ -47,7 +47,9 @@ spec:
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds | default 60 }}
       securityContext:
         runAsNonRoot: true
-        runAsUser:    1000
+        # Must match the user and group that own the app files in the image
+        runAsUser:    1001
+        runAsGroup:   0
         fsGroup:      1000
       volumes:
         - name: tmp-dir
