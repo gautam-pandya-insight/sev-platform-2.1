@@ -90,19 +90,19 @@ jobs:
       fail-fast: false
       matrix:
         service:
-          - { sbt: ocppGateway,    name: ev-ocpp-gateway }
-          - { sbt: ocppProcessor,  name: ev-ocpp-processor }
-          - { sbt: restApi,        name: ev-rest-api }
-          - { sbt: authService,    name: ev-auth-service }
-          - { sbt: billingService, name: ev-billing-service }
-          - { sbt: pricingService, name: ev-pricing-service }
-          - { sbt: smartCharging,  name: ev-smart-charging }
-          - { sbt: notification,   name: ev-notification }
-          - { sbt: roaming,        name: ev-roaming }
-          - { sbt: asset,          name: ev-asset }
-          - { sbt: car,            name: ev-car }
-          - { sbt: scheduler,      name: ev-scheduler }
-          - { sbt: analytics,      name: ev-analytics }
+          - { sbt: ocpp-gateway,    name: ev-ocpp-gateway }
+          - { sbt: ocpp-processor,  name: ev-ocpp-processor }
+          - { sbt: rest-api,        name: ev-rest-api }
+          - { sbt: auth-service,    name: ev-auth-service }
+          - { sbt: billing-service, name: ev-billing-service }
+          - { sbt: pricing-service, name: ev-pricing-service }
+          - { sbt: smart-charging,  name: ev-smart-charging }
+          - { sbt: notification,    name: ev-notification }
+          - { sbt: roaming,         name: ev-roaming }
+          - { sbt: asset,           name: ev-asset }
+          - { sbt: car,             name: ev-car }
+          - { sbt: scheduler,       name: ev-scheduler }
+          - { sbt: analytics,       name: ev-analytics }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -123,7 +123,7 @@ jobs:
           REPO="${{ env.REGISTRY }}/${{ github.repository_owner }}"
           sbt \
             "set ThisBuild / Docker / dockerRepository := Some(\"${REPO}\")" \
-            "set ThisBuild / Docker / version := \"${IMAGE_TAG}\"" \
+            "set ThisBuild / version := \"${IMAGE_TAG}\"" \
             "${{ matrix.service.sbt }}/Docker/publish"
 
   # ── 4. Update ArgoCD image-tags.yaml ────────────────────────────────────────

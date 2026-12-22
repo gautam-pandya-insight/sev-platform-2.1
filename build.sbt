@@ -109,7 +109,8 @@ def serviceProject(id: String, dir: String) =
       // Docker image settings
       Docker / packageName := s"ev-$id",
       Docker / version     := version.value,
-      dockerBaseImage      := "eclipse-temurin:21-jre-alpine",
+      // Not the alpine variant: the generated start script needs bash
+      dockerBaseImage      := "eclipse-temurin:21-jre",
       dockerExposedPorts   := Seq(8080, 9090),
       dockerUpdateLatest   := true,
     )
